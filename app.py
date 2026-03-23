@@ -54,11 +54,11 @@ features = categorical_cols + numerical_cols
 # LOAD MODELS
 # =========================
 def load_models():
-    model1 = load_model('general_lstm_model.h5', compile=False, custom_objects={'Dense': CustomDense})
+    # Only PSO model is used for predictions as requested
     model2 = load_model('lstm_pso_loan_model.h5', compile=False, custom_objects={'Dense': CustomDense})
-    return model1, model2
+    return model2
 
-model1, model2 = load_models()
+model2 = load_models()
 
 # =========================
 # ENCODER + SCALER
@@ -198,25 +198,14 @@ if page == "Prediction":
 
         input_arr = preprocess_input(input_dict)
 
-        prob1 = model1.predict(input_arr)[0][0]
-        prob2 = model2.predict(input_arr)[0][0]
+        prob = model2.predict(input_arr)[0][0]
 
         st.subheader("📊 Results")
+        st.write("### LSTM + PSO (PSO-only prediction)")
+        st.plotly_chart(gauge(prob))
 
-        colA, colB = st.columns(2)
-
-        with colA:
-            st.write("### LSTM")
-            st.plotly_chart(gauge(prob1))
-
-        with colB:
-            st.write("### LSTM + PSO")
-            st.plotly_chart(gauge(prob2))
-
-        avg_prob = (prob1 + prob2) / 2
-
-        st.success(f"Average Default Probability: {avg_prob:.2f}")
-        st.info(get_explanation(input_dict, avg_prob))
+        st.success(f"Default Probability (PSO): {prob:.2f}")
+        st.info(get_explanation(input_dict, prob))
 
 # =========================
 # 📊 COMPARISON PAGE
@@ -227,6 +216,21 @@ if page == "Prediction":
 else:
 
     st.subheader("📊 Advanced Model Comparison Dashboard")
+
+    st.markdown("### 🖼️ Predicted Model Visual Comparisons")
+    st.write("Showcase prediction visuals for each model, with context and evaluation snapshots.")
+
+    comparison_images = [
+        ("models/b.png", "General LSTM Predictions", "General LSTM model prediction plot"),
+        ("models/c.png", "LSTM + PSO Predictions", "LSTM model tuned with PSO prediction chart"),
+        ("models/d.png", "Combined Results Overview", "Comparison snapshot of model outputs"),
+    ]
+
+    cols_img = st.columns(3)
+    for idx, (img_path, title, caption) in enumerate(comparison_images):
+        with cols_img[idx]:
+            st.header(title)
+            st.image(img_path, caption=caption, width=350)
 
     from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, confusion_matrix, roc_curve, auc
     import plotly.express as px
@@ -248,12 +252,9 @@ else:
     X = np.array(X).reshape(len(X),1,len(features)).astype(np.float32)
     y = np.array(y)
 
-    # Predictions
-    pred1_prob = model1.predict(X)
-    pred2_prob = model2.predict(X)
-
-    pred1 = (pred1_prob > 0.5).astype(int)
-    pred2 = (pred2_prob > 0.5).astype(int)
+    # Predictions (PSO-only)
+    pred_prob = model2.predict(X)
+    pred = (pred_prob > 0.5).astype(int)
 
     # Metrics
     def get_metrics(y, pred):
@@ -264,85 +265,61 @@ else:
             f1_score(y, pred)
         )
 
-    m1 = get_metrics(y, pred1)
-    m2 = get_metrics(y, pred2)
+    m2 = get_metrics(y, pred)
 
     # =========================
-    # 🎯 METRIC CARDS
+    # 🎯 METRIC CARD (PSO only)
     # =========================
-    col1, col2 = st.columns(2)
-
-    with col1:
-        st.markdown("### 🔹 LSTM Model")
-        st.metric("Accuracy", f"{m1[0]:.3f}")
-        st.metric("Precision", f"{m1[1]:.3f}")
-        st.metric("Recall", f"{m1[2]:.3f}")
-        st.metric("F1 Score", f"{m1[3]:.3f}")
-
-    with col2:
-        st.markdown("### 🔹 LSTM + PSO Model")
-        st.metric("Accuracy", f"{m2[0]:.3f}")
-        st.metric("Precision", f"{m2[1]:.3f}")
-        st.metric("Recall", f"{m2[2]:.3f}")
-        st.metric("F1 Score", f"{m2[3]:.3f}")
+    # st.markdown("### 🔹 LSTM + PSO Model Metrics (PSO-only)")
+    # st.metric("Accuracy", f"{m2[0]:.3f}")
+    # st.metric("Precision", f"{m2[1]:.3f}")
+    # st.metric("Recall", f"{m2[2]:.3f}")
+    # st.metric("F1 Score", f"{m2[3]:.3f}")
 
     # =========================
     # 📊 BAR CHART COMPARISON
     # =========================
-    st.subheader("📊 Metrics Comparison")
+    # st.subheader("📊 Metrics Comparison (PSO-only)")
 
-    metrics_names = ["Accuracy","Precision","Recall","F1"]
-    fig = go.Figure()
+    # metrics_names = ["Accuracy","Precision","Recall","F1"]
+    # fig = go.Figure()
 
-    fig.add_trace(go.Bar(name='LSTM', x=metrics_names, y=m1))
-    fig.add_trace(go.Bar(name='LSTM+PSO', x=metrics_names, y=m2))
+    # fig.add_trace(go.Bar(name='LSTM+PSO', x=metrics_names, y=m2, marker_color='mediumseagreen'))
 
-    fig.update_layout(barmode='group')
+    # fig.update_layout(barmode='group')
 
-    st.plotly_chart(fig)
+    # st.plotly_chart(fig)
 
     # =========================
     # 🔥 CONFUSION MATRIX
     # =========================
-    st.subheader("🔥 Confusion Matrix")
+    # st.subheader("🔥 Confusion Matrix (PSO-only)")
 
-    cm1 = confusion_matrix(y, pred1)
-    cm2 = confusion_matrix(y, pred2)
-
-    colA, colB = st.columns(2)
-
-    with colA:
-        st.write("LSTM")
-        fig1 = px.imshow(cm1, text_auto=True)
-        st.plotly_chart(fig1)
-
-    with colB:
-        st.write("LSTM + PSO")
-        fig2 = px.imshow(cm2, text_auto=True)
-        st.plotly_chart(fig2)
+    # cm2 = confusion_matrix(y, pred)
+    # st.plotly_chart(px.imshow(cm2, text_auto=True, color_continuous_scale='Blues'))
 
     # =========================
     # 📈 ROC CURVE
     # =========================
-    st.subheader("📈 ROC Curve")
+    # st.subheader("📈 ROC Curve (PSO-only)")
 
-    fpr1, tpr1, _ = roc_curve(y, pred1_prob)
-    fpr2, tpr2, _ = roc_curve(y, pred2_prob)
+    # fpr2, tpr2, _ = roc_curve(y, pred_prob)
+    # auc2 = auc(fpr2, tpr2)
 
-    auc1 = auc(fpr1, tpr1)
-    auc2 = auc(fpr2, tpr2)
+    # fig = go.Figure()
+    # fig.add_trace(go.Scatter(x=fpr2, y=tpr2, name=f"LSTM+PSO (AUC={auc2:.2f})", line=dict(color='green')))
 
-    fig = go.Figure()
+    # fig.add_shape(type='line', line=dict(dash='dash'), x0=0, x1=1, y0=0, y1=1)
+    # fig.update_layout(title="ROC Curve", xaxis_title="FPR", yaxis_title="TPR")
 
-    fig.add_trace(go.Scatter(x=fpr1, y=tpr1, name=f"LSTM (AUC={auc1:.2f})"))
-    fig.add_trace(go.Scatter(x=fpr2, y=tpr2, name=f"LSTM+PSO (AUC={auc2:.2f})"))
+    # st.plotly_chart(fig)
 
-    fig.add_shape(type='line', line=dict(dash='dash'),
-                  x0=0, x1=1, y0=0, y1=1)
+    # fig.add_shape(type='line', line=dict(dash='dash'),
+    #               x0=0, x1=1, y0=0, y1=1)
 
-    fig.update_layout(title="ROC Curve", xaxis_title="FPR", yaxis_title="TPR")
+    # fig.update_layout(title="ROC Curve", xaxis_title="FPR", yaxis_title="TPR")
 
-    st.plotly_chart(fig)           
+    # st.plotly_chart(fig)           
      
       
        
